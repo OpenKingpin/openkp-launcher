@@ -205,24 +205,20 @@ impl eframe::App for LauncherApp {
                         }
                     }
                 });
-                ui.add_space(4.0);
-                if valid_dir {
-                    ui.label(
-                        RichText::new("✓ Valid main/ directory detected")
-                            .size(12.0)
-                            .color(GREEN_OK),
-                    );
-                } else {
-                    ui.label(
-                        RichText::new("! Select the Kingpin folder containing main/")
-                            .size(12.0)
-                            .color(WARN_AMBER),
-                    );
-                }
+                ui.add_space(6.0);
+                draw_status_badge(
+                    ui,
+                    valid_dir,
+                    if valid_dir {
+                        "Valid main/ directory detected"
+                    } else {
+                        "Select the Kingpin folder containing main/"
+                    },
+                );
 
-                ui.add_space(14.0);
+                ui.add_space(12.0);
                 ui.separator();
-                ui.add_space(10.0);
+                ui.add_space(12.0);
 
                 // Status & Progress
                 let installed_str = if self.config.installed_version.is_empty() {
@@ -400,19 +396,52 @@ impl eframe::App for LauncherApp {
 
 fn apply_theme(ctx: &egui::Context) {
     let mut visuals = egui::Visuals::dark();
+    let r = Rounding::same(5.0);
     visuals.window_fill = BG_DARK;
     visuals.panel_fill = BG_DARK;
     visuals.extreme_bg_color = Color32::from_rgb(16, 18, 22);
     visuals.widgets.noninteractive.bg_fill = PANEL_BG;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER_COLOR);
+    visuals.widgets.noninteractive.rounding = r;
     visuals.widgets.inactive.bg_fill = PANEL_BG;
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_COLOR);
+    visuals.widgets.inactive.rounding = r;
     visuals.widgets.hovered.bg_fill = Color32::from_rgb(42, 46, 56);
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, AMBER);
+    visuals.widgets.hovered.rounding = r;
     visuals.widgets.active.bg_fill = AMBER;
+    visuals.widgets.active.rounding = r;
     visuals.selection.bg_fill = AMBER;
     visuals.selection.stroke = Stroke::new(1.0_f32, Color32::BLACK);
     ctx.set_visuals(visuals);
+}
+
+fn draw_status_badge(ui: &mut egui::Ui, ok: bool, text: &str) {
+    let color = if ok { GREEN_OK } else { WARN_AMBER };
+    ui.horizontal(|ui| {
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(14.0, 14.0), egui::Sense::hover());
+        let painter = ui.painter();
+        let c = rect.center();
+        if ok {
+            painter.circle_filled(c, 5.5, Color32::from_rgba_unmultiplied(92, 194, 118, 36));
+            let pts = [
+                egui::pos2(c.x - 3.2, c.y + 0.2),
+                egui::pos2(c.x - 0.8, c.y + 2.8),
+                egui::pos2(c.x + 3.6, c.y - 2.6),
+            ];
+            painter.line_segment([pts[0], pts[1]], Stroke::new(1.6_f32, color));
+            painter.line_segment([pts[1], pts[2]], Stroke::new(1.6_f32, color));
+        } else {
+            painter.circle_filled(c, 5.5, Color32::from_rgba_unmultiplied(228, 170, 62, 36));
+            painter.line_segment(
+                [egui::pos2(c.x, c.y - 3.0), egui::pos2(c.x, c.y + 0.8)],
+                Stroke::new(1.6_f32, color),
+            );
+            painter.circle_filled(egui::pos2(c.x, c.y + 2.8), 1.0, color);
+        }
+        ui.add_space(2.0);
+        ui.label(RichText::new(text).size(12.0).color(color));
+    });
 }
 
 fn load_header_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {

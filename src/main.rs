@@ -19,8 +19,8 @@ fn load_window_icon() -> Option<IconData> {
 
 fn main() -> eframe::Result<()> {
     let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size([540.0, 385.0])
-        .with_min_inner_size([480.0, 360.0])
+        .with_inner_size([540.0, 356.0])
+        .with_min_inner_size([480.0, 340.0])
         .with_resizable(true);
 
     if let Some(icon) = load_window_icon() {
