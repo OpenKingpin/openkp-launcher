@@ -1,4 +1,3 @@
-use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -65,16 +64,36 @@ impl Default for LauncherConfig {
     }
 }
 
-fn project_dirs() -> Option<ProjectDirs> {
-    ProjectDirs::from("org", "OpenKingpin", "openkp-launcher")
+/// Returns OpenKP's user directory, matching the client:
+/// - Linux/macOS: `$HOME/.openkp`
+/// - Windows: `%APPDATA%\OpenKP`
+pub fn openkp_home_dir() -> PathBuf {
+    if cfg!(windows) {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            return PathBuf::from(appdata).join("OpenKP");
+        }
+        if let Some(profile) = std::env::var_os("USERPROFILE") {
+            return PathBuf::from(profile).join(".openkp");
+        }
+    } else if let Some(home) = std::env::var_os("HOME") {
+        return PathBuf::from(home).join(".openkp");
+    }
+    PathBuf::from(".openkp")
+}
+
+/// Ensures the `.openkp` (or `%APPDATA%\OpenKP`) directory exists.
+pub fn ensure_openkp_home_dir() -> PathBuf {
+    let dir = openkp_home_dir();
+    let _ = fs::create_dir_all(&dir);
+    dir
 }
 
 pub fn config_path() -> PathBuf {
-    if let Some(dirs) = project_dirs() {
-        dirs.config_dir().join("config.json")
-    } else {
-        PathBuf::from("openkp-launcher.json")
-    }
+    openkp_home_dir().join("launcher").join("config.json")
+}
+
+pub fn basedir_file_path() -> PathBuf {
+    openkp_home_dir().join("basedir")
 }
 
 pub fn client_binary_name() -> &'static str {
@@ -86,8 +105,8 @@ pub fn client_binary_name() -> &'static str {
 }
 
 /// Returns the path where the OpenKP client binary should live.
-/// Prefers a binary next to the launcher (portable mode) if already present or writable,
-/// otherwise uses the OS local data directory.
+/// Prefers a binary next to the launcher (portable mode) if already present,
+/// otherwise uses the `.openkp` / `%APPDATA%\OpenKP` directory.
 pub fn client_binary_path() -> PathBuf {
     let bin_name = client_binary_name();
     if let Ok(exe) = std::env::current_exe() {
@@ -98,18 +117,25 @@ pub fn client_binary_path() -> PathBuf {
             }
         }
     }
-    if let Some(dirs) = project_dirs() {
-        return dirs.data_local_dir().join(bin_name);
-    }
-    PathBuf::from(bin_name)
+    openkp_home_dir().join(bin_name)
 }
 
 pub fn load_config() -> LauncherConfig {
+    ensure_openkp_home_dir();
     let path = config_path();
-    let Ok(bytes) = fs::read(&path) else {
-        return LauncherConfig::default();
+    let mut cfg: LauncherConfig = match fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
+        Err(_) => LauncherConfig::default(),
     };
-    let mut cfg: LauncherConfig = serde_json::from_slice(&bytes).unwrap_or_default();
+
+    if cfg.kingpin_dir.is_empty() {
+        if let Ok(saved) = fs::read_to_string(basedir_file_path()) {
+            let trimmed = saved.trim();
+            if is_valid_kingpin_dir(trimmed) {
+                cfg.kingpin_dir = trimmed.to_string();
+            }
+        }
+    }
     if cfg.kingpin_dir.is_empty() {
         if let Some(detected) = detect_kingpin_dir() {
             cfg.kingpin_dir = detected.to_string_lossy().into_owned();
@@ -119,12 +145,16 @@ pub fn load_config() -> LauncherConfig {
 }
 
 pub fn save_config(cfg: &LauncherConfig) {
+    ensure_openkp_home_dir();
     let path = config_path();
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     if let Ok(json) = serde_json::to_string_pretty(cfg) {
         let _ = fs::write(&path, json);
+    }
+    if is_valid_kingpin_dir(&cfg.kingpin_dir) {
+        let _ = fs::write(basedir_file_path(), format!("{}\n", cfg.kingpin_dir.trim()));
     }
 }
 
