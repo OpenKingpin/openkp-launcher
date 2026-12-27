@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum Channel {
-    #[default]
     Nightly,
+    #[default]
     Latest,
 }
 
@@ -55,7 +55,7 @@ impl Default for LauncherConfig {
             .unwrap_or_default();
 
         Self {
-            channel: Channel::Nightly,
+            channel: Channel::Latest,
             renderer: Renderer::Vulkan,
             kingpin_dir: detected,
             installed_revision: 0,

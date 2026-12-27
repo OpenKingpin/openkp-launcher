@@ -48,7 +48,7 @@ impl LauncherApp {
     fn trigger_check(&self, ctx: &egui::Context) {
         let bin_exists = client_binary_path().exists();
         self.updater.check(
-            self.config.channel,
+            Channel::Latest,
             self.config.installed_revision,
             bin_exists,
             ctx.clone(),
@@ -136,26 +136,6 @@ impl eframe::App for LauncherApp {
                 ui.add_space(10.0);
                 ui.separator();
                 ui.add_space(12.0);
-
-                // Channel
-                ui.label(RichText::new("CHANNEL").size(11.0).strong().color(TEXT_MUTED));
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    let prev = self.config.channel;
-                    ui.radio_value(
-                        &mut self.config.channel,
-                        Channel::Nightly,
-                        "Nightly (latest fixes & Vulkan)",
-                    );
-                    ui.add_space(16.0);
-                    ui.radio_value(&mut self.config.channel, Channel::Latest, "Stable");
-                    if self.config.channel != prev {
-                        save_config(&self.config);
-                        self.trigger_check(ctx);
-                    }
-                });
-
-                ui.add_space(14.0);
 
                 // Renderer
                 ui.label(RichText::new("RENDERER").size(11.0).strong().color(TEXT_MUTED));
